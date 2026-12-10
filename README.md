@@ -20,6 +20,15 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Customer portal preview
+
+Use the following account on `/login`:
+
+- Email: `alex.morgan@example.test`
+- Password: `Northstar2026!`
+
+This account is a public UI fixture. The browser-only sign-in marker is not secure authentication, and the credentials are included in client code. Passwords are never saved by the application. Profile edits and support requests are stored in this browser only; support requests are not sent to staff. Invoice printing creates a local preview and does not process payments. Replace these mechanisms with server-side authentication and authorized API services before using real customer information.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

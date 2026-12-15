@@ -1,61 +1,37 @@
-export type PortalStatus =
-  | "Confirmed"
-  | "In progress"
-  | "Completed"
-  | "Pending"
-  | "Paid"
-  | "Open"
-  | "Resolved"
-  | "Overdue";
+import type {
+  Appointment,
+  Booking,
+  CustomerProfile,
+  Invoice,
+  PortalPreferences,
+  SupportRequest,
+} from "@/lib/portal-types";
 
-export type Appointment = {
-  day: string;
-  month: string;
-  dateTime: string;
-  time: string;
-  title: string;
-  attorney: string;
-  format: string;
-};
-
-export type Booking = {
-  reference: string;
-  service: string;
-  bookingDate: string;
-  appointmentDate: string;
-  status: Extract<PortalStatus, "Confirmed" | "In progress" | "Completed">;
-};
-
-export type Invoice = {
-  reference: string;
-  service: string;
-  issueDate: string;
-  dueDate: string;
-  amount: number;
-  status: Extract<PortalStatus, "Pending" | "Paid" | "Overdue">;
-};
-
-export type SupportRequest = {
-  reference: string;
-  subject: string;
-  category: string;
-  description: string;
-  date: string;
-  status: Extract<PortalStatus, "Open" | "In progress" | "Resolved">;
-};
-
-export type CustomerProfile = {
-  fullName: string;
-  email: string;
-  phone: string;
-  address: string;
-};
+export type {
+  Appointment,
+  Booking,
+  CustomerProfile,
+  Invoice,
+  PortalLanguage,
+  PortalPreferences,
+  PortalStatus,
+  PortalTimeZone,
+  SupportRequest,
+} from "@/lib/portal-types";
 
 export const initialCustomerProfile: CustomerProfile = {
   fullName: "Alex Morgan",
   email: "alex.morgan@example.test",
   phone: "4155550148",
   address: "42 Example Avenue, Suite 300, San Francisco, CA 94105",
+};
+
+export const initialPortalPreferences: PortalPreferences = {
+  appointmentReminders: true,
+  billingNotifications: true,
+  serviceUpdates: false,
+  timeZone: "America/Los_Angeles",
+  language: "English",
 };
 
 export const appointments: Appointment[] = [

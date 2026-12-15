@@ -1,26 +1,25 @@
 import Link from "next/link";
 import {
   ArrowRight,
-  BriefcaseBusiness,
   CalendarDays,
   CheckCircle2,
   ChevronRight,
-  CircleHelp,
-  Clock3,
   CreditCard,
   FileText,
   MessageSquareText,
-  Plus,
-  type LucideIcon,
 } from "lucide-react";
 import { Avatar } from "@/components/portal/avatar";
 import { StatusBadge } from "@/components/portal/status-badge";
+import { appointments } from "@/lib/portal-data";
+import type { Booking, Invoice } from "@/lib/portal-types";
+import { bookingsRepository } from "@/lib/repositories/bookings";
+import { invoicesRepository } from "@/lib/repositories/invoices";
 import {
-  appointments,
-  bookings,
-  invoices,
-  supportRequests,
-} from "@/lib/portal-data";
+  DashboardAppointmentsCard,
+  DashboardMetrics,
+  DashboardSupportCard,
+  DashboardSupportProvider,
+} from "@/components/dashboard/dashboard-live-data";
 
 function SectionHeading({
   headingId,
@@ -61,39 +60,6 @@ function SectionHeading({
   );
 }
 
-function MetricCard({
-  label,
-  value,
-  detail,
-  icon: Icon,
-  iconTone,
-}: {
-  label: string;
-  value: string;
-  detail: string;
-  icon: LucideIcon;
-  iconTone: string;
-}) {
-  return (
-    <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm font-medium text-slate-600">{label}</p>
-          <p className="mt-3 text-[28px] leading-none font-semibold tracking-[-0.04em] text-slate-900">
-            {value}
-          </p>
-        </div>
-        <span
-          className={`flex size-10 items-center justify-center rounded-lg ${iconTone}`}
-        >
-          <Icon aria-hidden="true" className="size-[19px]" />
-        </span>
-      </div>
-      <p className="mt-4 text-xs text-slate-500">{detail}</p>
-    </article>
-  );
-}
-
 function EmptyState({ message }: { message: string }) {
   return (
     <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-5 py-8 text-center">
@@ -114,65 +80,7 @@ function FolderEmptyIcon() {
   );
 }
 
-function AppointmentsCard() {
-  return (
-    <section
-      aria-labelledby="appointments-title"
-      className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-6"
-    >
-      <SectionHeading
-        headingId="appointments-title"
-        title="Upcoming appointments"
-        description="Your next scheduled conversations with our team."
-        href="/bookings"
-        linkLabel="All bookings"
-      />
-      {appointments.length > 0 ? (
-        <ul className="divide-y divide-slate-100">
-          {appointments.map((appointment) => (
-            <li
-              key={`${appointment.month}-${appointment.day}-${appointment.title}`}
-              className="flex gap-4 py-4 first:pt-0 last:pb-0"
-            >
-              <time
-                className="flex h-[60px] w-[58px] shrink-0 flex-col items-center justify-center rounded-lg border border-slate-200 bg-slate-50"
-                dateTime={appointment.dateTime}
-              >
-                <span className="text-[10px] font-semibold tracking-[0.12em] text-[#45627f]">
-                  {appointment.month}
-                </span>
-                <span className="mt-0.5 text-xl leading-none font-semibold text-[#142b46]">
-                  {appointment.day}
-                </span>
-              </time>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                  <h3 className="text-sm font-semibold text-slate-900">
-                    {appointment.title}
-                  </h3>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
-                    <Clock3 aria-hidden="true" className="size-3.5" />
-                    {appointment.time}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-slate-600">
-                  {appointment.attorney}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {appointment.format}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <EmptyState message="No upcoming appointments" />
-      )}
-    </section>
-  );
-}
-
-function BookingsCard() {
+function BookingsCard({ bookings }: { bookings: readonly Booking[] }) {
   return (
     <section
       id="bookings"
@@ -243,7 +151,7 @@ function BookingsCard() {
   );
 }
 
-function InvoicesCard() {
+function InvoicesCard({ invoices }: { invoices: readonly Invoice[] }) {
   return (
     <section
       id="invoices"
@@ -297,63 +205,6 @@ function InvoicesCard() {
   );
 }
 
-function SupportCard() {
-  return (
-    <section
-      id="support"
-      aria-labelledby="support-title"
-      className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-6"
-    >
-      <SectionHeading
-        headingId="support-title"
-        title="Support requests"
-        description="Updates from your dedicated client support team."
-        href="/support"
-      />
-      {supportRequests.length > 0 ? (
-        <ul className="divide-y divide-slate-100">
-          {supportRequests.map((request) => (
-            <li
-              key={request.reference}
-              className="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0"
-            >
-              <div className="flex min-w-0 items-start gap-3">
-                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#eef3f8] text-[#315575]">
-                  <MessageSquareText
-                    aria-hidden="true"
-                    className="size-[17px]"
-                  />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-xs font-medium text-[#315575]">
-                    {request.reference}
-                  </p>
-                  <p className="mt-1 truncate text-sm font-medium text-slate-800">
-                    {request.subject}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Submitted {request.date}
-                  </p>
-                </div>
-              </div>
-              <StatusBadge status={request.status} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <EmptyState message="No support requests" />
-      )}
-      <Link
-        href="/support"
-        className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#8292a7] px-3.5 text-sm font-medium text-slate-700 outline-none transition-colors hover:border-[#64748b] hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#37699c] focus-visible:ring-offset-2"
-      >
-        <Plus aria-hidden="true" className="size-4" />
-        Create support request
-      </Link>
-    </section>
-  );
-}
-
 function QuickActions() {
   const actions = [
     {
@@ -385,7 +236,7 @@ function QuickActions() {
         >
           Quick actions
         </h2>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-600">
           Common tasks, right when you need them.
         </p>
       </div>
@@ -425,37 +276,11 @@ function formatCurrency(amount: number) {
   }).format(amount);
 }
 
-export function PortalDashboard() {
-  const metrics = [
-    {
-      label: "Total bookings",
-      value: "12",
-      detail: "Across all legal services",
-      icon: BriefcaseBusiness,
-      iconTone: "bg-[#eef3f8] text-[#244b72]",
-    },
-    {
-      label: "Upcoming appointments",
-      value: "3",
-      detail: "Your next one is Dec 12",
-      icon: CalendarDays,
-      iconTone: "bg-blue-50 text-blue-700",
-    },
-    {
-      label: "Pending invoices",
-      value: "2",
-      detail: "$2,100.00 outstanding",
-      icon: CreditCard,
-      iconTone: "bg-amber-50 text-amber-700",
-    },
-    {
-      label: "Open support requests",
-      value: "1",
-      detail: "Our team is here to help",
-      icon: CircleHelp,
-      iconTone: "bg-emerald-50 text-emerald-700",
-    },
-  ];
+export async function PortalDashboard() {
+  const [bookings, invoices] = await Promise.all([
+    bookingsRepository.list(),
+    invoicesRepository.list(),
+  ]);
 
   return (
     <div className="mx-auto max-w-[1480px] px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-9">
@@ -487,23 +312,23 @@ export function PortalDashboard() {
             </div>
           </div>
 
-          <section aria-label="Account summary" className="mb-8">
-            <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4">
-              {metrics.map((metric) => (
-                <MetricCard key={metric.label} {...metric} />
-              ))}
+          <DashboardSupportProvider>
+            <DashboardMetrics
+              bookings={bookings}
+              invoices={invoices}
+              appointments={appointments}
+            />
+
+            <div className="mb-8 grid gap-5 xl:grid-cols-[1.05fr_0.95fr]">
+              <DashboardAppointmentsCard appointments={appointments} />
+              <BookingsCard bookings={bookings} />
             </div>
-          </section>
 
-          <div className="mb-8 grid gap-5 xl:grid-cols-[1.05fr_0.95fr]">
-            <AppointmentsCard />
-            <BookingsCard />
-          </div>
-
-          <div className="mb-8 grid gap-5 xl:grid-cols-2">
-            <InvoicesCard />
-            <SupportCard />
-          </div>
+            <div className="mb-8 grid gap-5 xl:grid-cols-2">
+              <InvoicesCard invoices={invoices} />
+              <DashboardSupportCard />
+            </div>
+          </DashboardSupportProvider>
 
           <QuickActions />
 

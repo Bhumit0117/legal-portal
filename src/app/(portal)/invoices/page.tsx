@@ -1,20 +1,36 @@
 "use client";
 
-import { useState } from "react";
-import { Eye, FileText, Printer } from "lucide-react";
+import { useRef, useState } from "react";
+import { Download, Eye, FileText, Printer } from "lucide-react";
 import {
   EmptyState,
   PageFrame,
   portalCardClass,
 } from "@/components/portal/page-frame";
 import { StatusBadge } from "@/components/portal/status-badge";
-import { invoices, type Invoice } from "@/lib/portal-data";
+import { customerProfileRepository } from "@/lib/repositories/customer-profile";
+import { invoicesRepository } from "@/lib/repositories/invoices";
+import { useAsyncRepositoryValue } from "@/lib/repositories/use-async-repository-value";
+import type { Invoice } from "@/lib/portal-types";
+import { createInvoicePdf, getInvoicePdfFilename } from "@/lib/invoice-pdf";
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
   }).format(amount);
+}
+
+function printInvoice(reference: string) {
+  const previousTitle = document.title;
+  const safeReference = reference.replace(/[^a-zA-Z0-9._-]/g, "-");
+  document.title = `Northstar-Legal-Invoice-${safeReference}`;
+
+  try {
+    window.print();
+  } finally {
+    document.title = previousTitle;
+  }
 }
 
 function InvoiceActions({
@@ -43,15 +59,75 @@ function InvoiceActions({
 }
 
 export default function InvoicesPage() {
-  const [previewInvoice, setPreviewInvoice] = useState<Invoice | null>(
-    invoices[0] ?? null,
-  );
+  const invoiceState = useAsyncRepositoryValue(invoicesRepository.list);
+  const invoices = invoiceState.value ?? [];
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [downloadFeedback, setDownloadFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+  const downloadInProgress = useRef(false);
+  const [selectedInvoiceReference, setSelectedInvoiceReference] = useState<
+    string | null
+  >(null);
+  const previewInvoice =
+    invoices.find(
+      (invoice) => invoice.reference === selectedInvoiceReference,
+    ) ??
+    invoices[0] ??
+    null;
+
+  async function downloadInvoice(invoice: Invoice) {
+    if (downloadInProgress.current) {
+      return;
+    }
+
+    downloadInProgress.current = true;
+    setIsDownloading(true);
+    setDownloadFeedback(null);
+
+    let objectUrl: string | null = null;
+    let downloadLink: HTMLAnchorElement | null = null;
+
+    try {
+      const customer = await customerProfileRepository.get();
+      const pdf = createInvoicePdf(invoice, customer);
+      objectUrl = URL.createObjectURL(pdf);
+      downloadLink = document.createElement("a");
+      downloadLink.href = objectUrl;
+      downloadLink.download = getInvoicePdfFilename(invoice.reference);
+      downloadLink.style.display = "none";
+      document.body.append(downloadLink);
+      downloadLink.click();
+
+      setDownloadFeedback({
+        type: "success",
+        message: `Download started for invoice ${invoice.reference}.`,
+      });
+    } catch (error) {
+      setDownloadFeedback({
+        type: "error",
+        message:
+          error instanceof Error
+            ? error.message
+            : "The invoice PDF could not be generated.",
+      });
+    } finally {
+      downloadLink?.remove();
+      if (objectUrl) {
+        const urlToRevoke = objectUrl;
+        window.setTimeout(() => URL.revokeObjectURL(urlToRevoke), 1000);
+      }
+      downloadInProgress.current = false;
+      setIsDownloading(false);
+    }
+  }
 
   return (
     <PageFrame
       section="Invoices"
       title="Invoices"
-      description="Review invoice records and open a print-ready copy. Payment processing is not available in this portal."
+      description="Review invoices, download a PDF preview, or open a print-ready copy. Payment processing is not available in this portal."
     >
       <section
         aria-labelledby="invoice-list-title"
@@ -65,11 +141,32 @@ export default function InvoicesPage() {
             Recent invoices
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            {invoices.length} {invoices.length === 1 ? "invoice" : "invoices"}
+            {invoiceState.loading
+              ? "Loading invoices…"
+              : invoiceState.error
+                ? ""
+                : `${invoices.length} ${
+                    invoices.length === 1 ? "invoice" : "invoices"
+                  }`}
           </p>
         </div>
 
-        {invoices.length === 0 ? (
+        {invoiceState.loading ? (
+          <p role="status" className="text-sm text-slate-600">
+            Loading invoices…
+          </p>
+        ) : invoiceState.error ? (
+          <div className="space-y-3" role="alert">
+            <p className="text-sm text-rose-900">{invoiceState.error}</p>
+            <button
+              type="button"
+              onClick={() => void invoiceState.refresh()}
+              className="rounded-md text-sm font-medium text-[#244b72] underline outline-none focus-visible:ring-2 focus-visible:ring-[#37699c]"
+            >
+              Try loading invoices again
+            </button>
+          </div>
+        ) : invoices.length === 0 ? (
           <EmptyState
             title="No invoices yet"
             description="Your invoices will appear here when they are available."
@@ -114,7 +211,10 @@ export default function InvoicesPage() {
                         <InvoiceActions
                           invoice={invoice}
                           selected={previewInvoice?.reference === invoice.reference}
-                          onSelect={() => setPreviewInvoice(invoice)}
+                          onSelect={() => {
+                            setSelectedInvoiceReference(invoice.reference);
+                            setDownloadFeedback(null);
+                          }}
                         />
                       </td>
                     </tr>
@@ -155,7 +255,10 @@ export default function InvoicesPage() {
                     <InvoiceActions
                       invoice={invoice}
                       selected={previewInvoice?.reference === invoice.reference}
-                      onSelect={() => setPreviewInvoice(invoice)}
+                      onSelect={() => {
+                        setSelectedInvoiceReference(invoice.reference);
+                        setDownloadFeedback(null);
+                      }}
                     />
                   </div>
                 </li>
@@ -168,7 +271,6 @@ export default function InvoicesPage() {
       {previewInvoice ? (
         <section
           aria-labelledby="invoice-preview-title"
-          aria-live="polite"
           className={portalCardClass}
         >
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -188,16 +290,43 @@ export default function InvoicesPage() {
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              aria-label={`Print or save invoice ${previewInvoice.reference} as PDF`}
-              className="print:hidden inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#8292a7] bg-white px-3.5 text-sm font-medium text-slate-700 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#37699c] focus-visible:ring-offset-2"
-            >
-              <Printer aria-hidden="true" className="size-4" />
-              Print / Save as PDF
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void downloadInvoice(previewInvoice)}
+                aria-label={`Download invoice ${previewInvoice.reference} as PDF`}
+                disabled={isDownloading}
+                className="print:hidden inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#8292a7] bg-white px-3.5 text-sm font-medium text-slate-700 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#37699c] focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
+              >
+                <Download aria-hidden="true" className="size-4" />
+                {isDownloading ? "Preparing PDF…" : "Download PDF"}
+              </button>
+              <button
+                type="button"
+                onClick={() => printInvoice(previewInvoice.reference)}
+                aria-label={`Print or save invoice ${previewInvoice.reference} as PDF`}
+                className="print:hidden inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#8292a7] bg-white px-3.5 text-sm font-medium text-slate-700 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#37699c] focus-visible:ring-offset-2"
+              >
+                <Printer aria-hidden="true" className="size-4" />
+                Print / Save as PDF
+              </button>
+            </div>
           </div>
+          {downloadFeedback ? (
+            <p
+              role={downloadFeedback.type === "error" ? "alert" : "status"}
+              aria-live={
+                downloadFeedback.type === "error" ? "assertive" : "polite"
+              }
+              className={`mb-4 rounded-lg border px-4 py-3 text-sm ${
+                downloadFeedback.type === "error"
+                  ? "border-rose-200 bg-rose-50 text-rose-900"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-900"
+              }`}
+            >
+              {downloadFeedback.message}
+            </p>
+          ) : null}
           <article
             id="printable-invoice"
             className="mx-auto max-w-3xl border border-slate-200 bg-white p-5 sm:p-8"

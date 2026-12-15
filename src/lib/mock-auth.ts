@@ -12,8 +12,8 @@ export type MockSessionState =
   | typeof SESSION_STORAGE_UNAVAILABLE;
 
 /**
- * Public fixture credentials for local UI testing only. This client-side check
- * is not authentication; never use it to protect real customer data.
+ * Public fixture credentials for local UI testing only. The tab-scoped marker
+ * and client-side route guard are not authentication or authorization.
  */
 export const MOCK_CUSTOMER_ACCOUNT = {
   email: "alex.morgan@example.test",
@@ -38,7 +38,7 @@ function subscribeToSessionChanges(onChange: () => void) {
 
 function getSessionSnapshot(): MockSessionState {
   try {
-    return window.localStorage.getItem(MOCK_SESSION_STORAGE_KEY) === "active"
+    return window.sessionStorage.getItem(MOCK_SESSION_STORAGE_KEY) === "active"
       ? "active"
       : "inactive";
   } catch {
@@ -63,11 +63,11 @@ export function useMockSession() {
 }
 
 export function startMockSession() {
-  window.localStorage.setItem(MOCK_SESSION_STORAGE_KEY, "active");
+  window.sessionStorage.setItem(MOCK_SESSION_STORAGE_KEY, "active");
   notifySessionChanged();
 }
 
 export function clearMockSession() {
-  window.localStorage.removeItem(MOCK_SESSION_STORAGE_KEY);
+  window.sessionStorage.removeItem(MOCK_SESSION_STORAGE_KEY);
   notifySessionChanged();
 }

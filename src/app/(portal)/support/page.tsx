@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { CheckCircle2, MessageSquareText, Send } from "lucide-react";
 import {
   EmptyState,
@@ -9,15 +9,9 @@ import {
   portalCardClass,
 } from "@/components/portal/page-frame";
 import { StatusBadge } from "@/components/portal/status-badge";
-import {
-  supportRequests as initialRequests,
-  type SupportRequest,
-} from "@/lib/portal-data";
-import {
-  refreshPortalStorage,
-  saveStoredSupportRequests,
-  useStoredSupportRequests,
-} from "@/lib/portal-storage";
+import type { SupportRequest } from "@/lib/portal-types";
+import { supportRequestsRepository } from "@/lib/repositories/support-requests";
+import { useAsyncRepositoryValue } from "@/lib/repositories/use-async-repository-value";
 
 const categories = [
   "Billing",
@@ -54,14 +48,17 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 }
 
 export default function SupportPage() {
-  const storedRequests = useStoredSupportRequests();
-  const requests = storedRequests.error
-    ? null
-    : storedRequests.value ?? initialRequests;
+  const storedRequests = useAsyncRepositoryValue(
+    supportRequestsRepository.list,
+    supportRequestsRepository.subscribe,
+  );
+  const requests = storedRequests.error ? null : storedRequests.value;
   const [form, setForm] = useState<RequestForm>(emptyForm);
   const [errors, setErrors] = useState<RequestErrors>({});
   const [confirmation, setConfirmation] = useState("");
   const [writeError, setWriteError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const submissionInProgress = useRef(false);
 
   function updateTextField(
     field: "subject" | "description",
@@ -73,16 +70,22 @@ export default function SupportPage() {
     }));
     setErrors((current) => ({ ...current, [field]: undefined }));
     setConfirmation("");
+    setWriteError("");
   }
 
   function updateCategory(value: SupportCategory | "") {
     setForm((current) => ({ ...current, category: value }));
     setErrors((current) => ({ ...current, category: undefined }));
     setConfirmation("");
+    setWriteError("");
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submissionInProgress.current || storedRequests.loading || !requests) {
+      return;
+    }
+
     const nextErrors: RequestErrors = {};
 
     if (!form.subject.trim()) {
@@ -103,10 +106,6 @@ export default function SupportPage() {
       return;
     }
 
-    if (!requests) {
-      return;
-    }
-
     const reference = `SUP-${Date.now().toString().slice(-8)}`;
     const newRequest: SupportRequest = {
       reference,
@@ -122,23 +121,28 @@ export default function SupportPage() {
     };
 
     const nextRequests = [newRequest, ...requests];
+    submissionInProgress.current = true;
+    setSubmitting(true);
+    setWriteError("");
     try {
-      saveStoredSupportRequests(nextRequests);
+      await supportRequestsRepository.save(nextRequests);
+      await storedRequests.refresh();
+      setForm(emptyForm);
+      setErrors({});
+      setConfirmation(
+        `${reference} was saved in this browser. It was not sent to support staff.`,
+      );
     } catch (error) {
       setWriteError(
         error instanceof Error
           ? error.message
           : "Your request could not be saved in this browser.",
       );
-      return;
+      setConfirmation("");
+    } finally {
+      submissionInProgress.current = false;
+      setSubmitting(false);
     }
-
-    setForm(emptyForm);
-    setErrors({});
-    setWriteError("");
-    setConfirmation(
-      `${reference} was saved in this browser. It was not sent to support staff.`,
-    );
   }
 
   return (
@@ -287,18 +291,28 @@ export default function SupportPage() {
               }
               aria-invalid={Boolean(errors.description)}
               aria-describedby={
-                errors.description ? "support-description-error" : undefined
+                errors.description
+                  ? "support-description-hint support-description-count support-description-error"
+                  : "support-description-hint support-description-count"
               }
               className={`${formControlClass} min-h-32 resize-y ${
                 errors.description ? "border-rose-600 focus:border-rose-600 focus:ring-rose-600/20" : ""
               }`}
             />
             <div className="mt-1.5 flex flex-wrap justify-between gap-2">
-              <FieldError
-                id="support-description-error"
-                message={errors.description}
-              />
-              <p className="ml-auto text-xs text-slate-500">
+              <div>
+                <p id="support-description-hint" className="text-xs text-slate-600">
+                  Enter at least 10 characters.
+                </p>
+                <FieldError
+                  id="support-description-error"
+                  message={errors.description}
+                />
+              </div>
+              <p
+                id="support-description-count"
+                className="ml-auto text-xs text-slate-500"
+              >
                 {form.description.length}/1000 characters
               </p>
             </div>
@@ -306,11 +320,11 @@ export default function SupportPage() {
           <div className="border-t border-slate-100 pt-5">
             <button
               type="submit"
-              disabled={storedRequests.loading || !requests}
+              disabled={storedRequests.loading || !requests || submitting}
               className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#193653] px-4 text-sm font-semibold text-white outline-none hover:bg-[#244b72] focus-visible:ring-2 focus-visible:ring-[#37699c] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Send aria-hidden="true" className="size-4" />
-              Submit request
+              {submitting ? "Submitting request…" : "Submit request"}
             </button>
           </div>
         </form>
@@ -335,7 +349,7 @@ export default function SupportPage() {
         ) : !requests ? (
           <button
             type="button"
-            onClick={() => refreshPortalStorage()}
+            onClick={() => void storedRequests.refresh()}
             className="rounded-md text-sm font-medium text-[#244b72] underline outline-none focus-visible:ring-2 focus-visible:ring-[#37699c]"
           >
             Try loading your requests again

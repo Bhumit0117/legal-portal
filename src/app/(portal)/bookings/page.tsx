@@ -4,9 +4,12 @@ import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { EmptyState, formControlClass, PageFrame, portalCardClass } from "@/components/portal/page-frame";
 import { StatusBadge } from "@/components/portal/status-badge";
-import { bookings, type Booking } from "@/lib/portal-data";
+import { bookingsRepository } from "@/lib/repositories/bookings";
+import { useAsyncRepositoryValue } from "@/lib/repositories/use-async-repository-value";
+import type { Booking } from "@/lib/portal-types";
 
 type BookingFilter = "All statuses" | Booking["status"];
+const emptyBookings: readonly Booking[] = [];
 const bookingStatuses: Booking["status"][] = [
   "Confirmed",
   "In progress",
@@ -44,6 +47,8 @@ function BookingDetails({ booking }: { booking: Booking }) {
 export default function BookingsPage() {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<BookingFilter>("All statuses");
+  const bookingState = useAsyncRepositoryValue(bookingsRepository.list);
+  const bookings = bookingState.value ?? emptyBookings;
 
   const filteredBookings = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -55,7 +60,7 @@ export default function BookingsPage() {
         `${booking.reference} ${booking.service}`.toLowerCase().includes(normalizedQuery);
       return matchesStatus && matchesQuery;
     });
-  }, [query, statusFilter]);
+  }, [bookings, query, statusFilter]);
 
   return (
     <PageFrame
@@ -123,13 +128,33 @@ export default function BookingsPage() {
               Your bookings
             </h2>
             <p className="mt-1 text-sm text-slate-500" aria-live="polite">
-              {filteredBookings.length}{" "}
-              {filteredBookings.length === 1 ? "booking" : "bookings"} shown
+              {bookingState.loading
+                ? "Loading bookings…"
+                : bookingState.error
+                  ? ""
+                  : `${filteredBookings.length} ${
+                      filteredBookings.length === 1 ? "booking" : "bookings"
+                    } shown`}
             </p>
           </div>
         </div>
 
-        {filteredBookings.length === 0 ? (
+        {bookingState.loading ? (
+          <p role="status" className="text-sm text-slate-600">
+            Loading bookings…
+          </p>
+        ) : bookingState.error ? (
+          <div className="space-y-3" role="alert">
+            <p className="text-sm text-rose-900">{bookingState.error}</p>
+            <button
+              type="button"
+              onClick={() => void bookingState.refresh()}
+              className="rounded-md text-sm font-medium text-[#244b72] underline outline-none focus-visible:ring-2 focus-visible:ring-[#37699c]"
+            >
+              Try loading bookings again
+            </button>
+          </div>
+        ) : filteredBookings.length === 0 ? (
           <EmptyState
             title={bookings.length === 0 ? "No bookings yet" : "No bookings found"}
             description={

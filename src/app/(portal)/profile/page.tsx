@@ -7,15 +7,9 @@ import {
   PageFrame,
   portalCardClass,
 } from "@/components/portal/page-frame";
-import {
-  initialCustomerProfile,
-  type CustomerProfile,
-} from "@/lib/portal-data";
-import {
-  refreshPortalStorage,
-  saveStoredProfile,
-  useStoredProfile,
-} from "@/lib/portal-storage";
+import type { CustomerProfile } from "@/lib/portal-types";
+import { customerProfileRepository } from "@/lib/repositories/customer-profile";
+import { useAsyncRepositoryValue } from "@/lib/repositories/use-async-repository-value";
 
 type ProfileField = keyof CustomerProfile;
 type ProfileErrors = Partial<Record<ProfileField, string>>;
@@ -35,11 +29,17 @@ function formatPhoneNumber(phone: string) {
 }
 
 export default function ProfilePage() {
-  const storedProfile = useStoredProfile();
-  const profile = storedProfile.error
-    ? null
-    : storedProfile.value ?? initialCustomerProfile;
-  const [draft, setDraft] = useState(initialCustomerProfile);
+  const storedProfile = useAsyncRepositoryValue(
+    customerProfileRepository.get,
+    customerProfileRepository.subscribe,
+  );
+  const profile = storedProfile.error ? null : storedProfile.value;
+  const [draft, setDraft] = useState<CustomerProfile>({
+    fullName: "",
+    email: "",
+    phone: "",
+    address: "",
+  });
   const [editing, setEditing] = useState(false);
   const [errors, setErrors] = useState<ProfileErrors>({});
   const [message, setMessage] = useState("");
@@ -61,7 +61,7 @@ export default function ProfilePage() {
     setEditing(false);
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextErrors: ProfileErrors = {};
 
@@ -86,7 +86,8 @@ export default function ProfilePage() {
     }
 
     try {
-      saveStoredProfile(draft);
+      await customerProfileRepository.save(draft);
+      await storedProfile.refresh();
     } catch (error) {
       setWriteError(
         error instanceof Error
@@ -175,7 +176,7 @@ export default function ProfilePage() {
         ) : storedProfile.error ? (
           <button
             type="button"
-            onClick={() => refreshPortalStorage()}
+            onClick={() => void storedProfile.refresh()}
             className="rounded-md text-sm font-medium text-[#244b72] underline outline-none focus-visible:ring-2 focus-visible:ring-[#37699c]"
           >
             Try loading your saved information again

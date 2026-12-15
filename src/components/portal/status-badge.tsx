@@ -1,4 +1,4 @@
-import type { PortalStatus } from "@/lib/portal-data";
+import type { PortalStatus } from "@/lib/portal-types";
 
 const statusStyles: Record<PortalStatus, string> = {
   Confirmed: "bg-emerald-50 text-emerald-800 ring-emerald-700/15",

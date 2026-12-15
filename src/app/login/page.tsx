@@ -238,8 +238,9 @@ export default function LoginPage() {
           </form>
 
           <p className="mt-5 text-xs leading-5 text-slate-600">
-            This local preview does not use production authentication. Do not
-            enter a personal password.
+            This local preview uses a tab-scoped session and does not provide
+            production authentication or protect real data. Do not enter a
+            personal password.
           </p>
         </section>
 

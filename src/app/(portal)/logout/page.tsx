@@ -33,7 +33,7 @@ export default function LogoutPage() {
     <PageFrame
       section="Sign out"
       title="Sign out"
-      description="End this browser session. Your saved profile and support requests will remain on this device."
+      description="End this tab's preview session. Your saved profile and support requests will remain on this device."
     >
       <section
         aria-labelledby="logout-confirmation-title"
@@ -53,7 +53,7 @@ export default function LogoutPage() {
           Ready to sign out?
         </h2>
         <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-600">
-          Signing out clears only the local session marker. It does not remove
+          Signing out clears only this tab&apos;s session marker. It does not remove
           profile details or support requests saved in this browser.
         </p>
         {error ? (

@@ -8,6 +8,7 @@ import {
   portalCardClass,
 } from "@/components/portal/page-frame";
 import { StatusBadge } from "@/components/portal/status-badge";
+import { initialCustomerProfile } from "@/lib/portal-data";
 import { customerProfileRepository } from "@/lib/repositories/customer-profile";
 import { invoicesRepository } from "@/lib/repositories/invoices";
 import { useAsyncRepositoryValue } from "@/lib/repositories/use-async-repository-value";
@@ -60,6 +61,11 @@ function InvoiceActions({
 
 export default function InvoicesPage() {
   const invoiceState = useAsyncRepositoryValue(invoicesRepository.list);
+  const profileState = useAsyncRepositoryValue(
+    customerProfileRepository.get,
+    customerProfileRepository.subscribe,
+  );
+  const customerProfile = profileState.value ?? initialCustomerProfile;
   const invoices = invoiceState.value ?? [];
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadFeedback, setDownloadFeedback] = useState<{
@@ -90,8 +96,10 @@ export default function InvoicesPage() {
     let downloadLink: HTMLAnchorElement | null = null;
 
     try {
-      const customer = await customerProfileRepository.get();
-      const pdf = createInvoicePdf(invoice, customer);
+      if (profileState.error) {
+        throw new Error(profileState.error);
+      }
+      const pdf = createInvoicePdf(invoice, customerProfile);
       objectUrl = URL.createObjectURL(pdf);
       downloadLink = document.createElement("a");
       downloadLink.href = objectUrl;
@@ -350,7 +358,9 @@ export default function InvoicesPage() {
             <div className="grid gap-4 py-5 text-sm sm:grid-cols-4">
               <div>
                 <p className="text-xs text-slate-500">Billed to</p>
-                <p className="mt-1 font-medium text-slate-800">Alex Morgan</p>
+                <p className="mt-1 font-medium text-slate-800">
+                  {customerProfile.fullName}
+                </p>
                 <p className="text-xs text-slate-500">Client account</p>
               </div>
               <div>
